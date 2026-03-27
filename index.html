@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Life Gamification Asset</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { 
+            background-color: #efedea; /* 淡いグレージュ */
+            color: #4a4a4a; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .card { 
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            user-select: none;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.03);
+        }
+        .card:active { 
+            transform: scale(0.94);
+            filter: brightness(1.05);
+        }
+        .gradient-border { 
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            border-radius: 16px;
+        }
+        .glass-bg {
+            background: rgba(239, 237, 234, 0.85); 
+            backdrop-filter: blur(10px);
+        }
+        /* スクロールバー非表示 */
+        ::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="p-4 max-w-lg mx-auto pb-28">
+
+    <!-- ヘッダー・ステータス -->
+    <div class="gradient-border p-5 mb-4 bg-white/70 shadow-sm relative overflow-hidden">
+        <div class="flex justify-between items-center text-[10px] font-black text-emerald-700/70 mb-2 tracking-tighter">
+            <span>EQ ASSET</span>
+            <div class="flex items-center gap-1">
+                <span class="text-rose-400">❤️</span>
+                <span class="mr-1">SYNC</span>
+                <span id="sync-hearts" class="tracking-widest text-emerald-800/20">❤️❤️❤️❤️❤️</span>
+            </div>
+        </div>
+        <div class="flex items-baseline gap-2 relative z-10">
+            <span id="total-exp" class="text-5xl font-black text-slate-700 tracking-tight">0</span>
+            <span class="text-xs font-bold text-slate-400 uppercase tracking-[0.2em]">Total EXP</span>
+        </div>
+    </div>
+
+    <!-- ヒントメッセージ -->
+    <div class="gradient-border p-4 mb-6 bg-white/40 border-slate-200/50 flex items-start gap-3 shadow-sm">
+        <span class="text-slate-400 mt-0.5 text-xs">⚡</span>
+        <div>
+            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Architect's Strategy Hint</div>
+            <div id="hint-text" class="text-sm font-medium text-slate-500 leading-relaxed italic">
+                "感謝は二度言う。言ったつもりは未送信と同じです"
+            </div>
+        </div>
+    </div>
+
+    <!-- メイングリッド (8つの習慣) -->
+    <div id="habit-grid" class="grid grid-cols-2 gap-4 mb-8">
+        <!-- JSで動的に生成 -->
+    </div>
+
+    <!-- 管理画面ボタン -->
+    <div class="text-center mb-12">
+        <button onclick="toggleAdmin()" class="text-[10px] text-slate-400 font-bold uppercase tracking-widest border border-slate-300/50 px-6 py-2 rounded-full hover:bg-white transition-colors">
+            Configure Assets
+        </button>
+    </div>
+
+    <!-- 管理画面セクション -->
+    <section id="admin-section" class="hidden bg-white/90 p-6 rounded-2xl border border-slate-200 shadow-xl mb-24">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-sm font-black text-slate-400 uppercase tracking-widest">⚙️ Asset Editor</h2>
+            <button onclick="toggleAdmin()" class="text-slate-300 text-xl">×</button>
+        </div>
+        
+        <div id="admin-panel" class="space-y-4">
+            <!-- 編集用フォーム -->
+        </div>
+
+        <div class="mt-8 space-y-3">
+            <button onclick="saveHabits()" class="w-full bg-slate-700 text-white py-3 rounded-xl font-bold text-xs uppercase tracking-widest active:bg-slate-600 shadow-lg shadow-slate-200">
+                Update Protocol
+            </button>
+            <button onclick="resetExp()" class="w-full py-3 text-[10px] text-rose-300 font-bold uppercase tracking-widest">
+                Hard Reset EXP
+            </button>
+        </div>
+    </section>
+
+    <!-- 下部通知バナー風 -->
+    <div class="fixed bottom-6 left-4 right-4 max-w-md mx-auto glass-bg p-4 rounded-2xl border border-white/40 flex items-center gap-4 shadow-lg z-50">
+        <div class="bg-white/50 p-2 rounded-xl text-slate-400 shadow-inner">👤</div>
+        <div class="text-[11px] text-slate-500 font-medium">
+            <span id="user-name" class="text-slate-600 font-bold">ARCHITECT</span>: バフを維持してください。感謝の未送信を確認。
+        </div>
+    </div>
+
+    <script>
+        // くすみカラーパレット
+        const dastyColors = [
+            { name: 'Sage', class: 'bg-[#7d8c7e]' },
+            { name: 'Slate', class: 'bg-[#6a768a]' },
+            { name: 'Clay', class: 'bg-[#a38a7e]' },
+            { name: 'Dust', class: 'bg-[#8a8a8a]' },
+            { name: 'Teal', class: 'bg-[#6a8a8d]' },
+            { name: 'Muted Orange', class: 'bg-[#bc9674]' },
+            { name: 'Deep Moss', class: 'bg-[#5a6a5a]' },
+            { name: 'Rose Dust', class: 'bg-[#ad9494]' }
+        ];
+
+        // 初期データ（「1ヶ所断捨離」を「1ヶ所整理 🧹」に変更）
+        let habits = JSON.parse(localStorage.getItem('habits')) || [
+            { id: 1, name: '朝散歩 🏃‍♂️', exp: 30, color: 'bg-[#7d8c7e]' },
+            { id: 2, name: 'アプリを開く 📱', exp: 20, color: 'bg-[#6a768a]' },
+            { id: 3, name: '糖質制限 🥗', exp: 50, color: 'bg-[#a38a7e]' },
+            { id: 4, name: '1ヶ所整理 🧹', exp: 40, color: 'bg-[#8a8a8a]' },
+            { id: 5, name: 'ありがとう 💖', exp: 5, color: 'bg-[#6a8a8d]' },
+            { id: 6, name: '薬の服用 💊', exp: 15, color: 'bg-[#bc9674]' },
+            { id: 7, name: 'メルカリ出品 📦', exp: 30, color: 'bg-[#5a6a5a]' },
+            { id: 8, name: '履歴消去 🔄', exp: 0, color: 'bg-[#ad9494]' }
+        ];
+
+        // 過去のキャッシュで項目名が古い場合の上書き処理
+        if (habits[3] && (habits[3].name.includes('断捨離'))) {
+            habits[3].name = '1ヶ所整理 🧹';
+            localStorage.setItem('habits', JSON.stringify(habits));
+        }
+
+        let totalExp = parseInt(localStorage.getItem('totalExp')) || 0;
+
+        function init() {
+            renderHabits();
+            renderAdmin();
+            updateDisplay();
+        }
+
+        function renderHabits() {
+            const grid = document.getElementById('habit-grid');
+            grid.innerHTML = habits.map(h => `
+                <div onclick="addExp(${h.exp}, '${h.name}')" class="card ${h.color} h-32 rounded-[24px] flex flex-col justify-center items-center text-white border border-white/5">
+                    <div class="text-[13px] font-bold mb-2 tracking-tight text-center px-2 drop-shadow-sm">${h.name}</div>
+                    <div class="text-[9px] font-black bg-black/10 px-3 py-1 rounded-full uppercase tracking-widest text-white/80 border border-white/5">+${h.exp} EXP</div>
+                </div>
+            `).join('');
+        }
+
+        function renderAdmin() {
+            const admin = document.getElementById('admin-panel');
+            admin.innerHTML = habits.map((h, i) => `
+                <div class="bg-slate-50/50 p-4 rounded-xl space-y-3 border border-slate-100">
+                    <div class="flex gap-2">
+                        <input type="text" value="${h.name}" id="edit-name-${i}" class="bg-white border border-slate-200 text-xs p-2 rounded-lg w-full text-slate-600 outline-none focus:border-slate-400">
+                        <input type="number" value="${h.exp}" id="edit-exp-${i}" class="bg-white border border-slate-200 text-xs p-2 rounded-lg w-16 text-slate-600 outline-none focus:border-slate-400">
+                    </div>
+                    <div class="flex gap-1.5 overflow-x-auto py-1 no-scrollbar">
+                        ${dastyColors.map(c => `
+                            <button onclick="updateHabitColor(${i}, '${c.class}')" 
+                                class="w-5 h-5 rounded-full ${c.class} border-2 ${h.color === c.class ? 'border-slate-400 shadow-sm' : 'border-transparent'} flex-shrink-0">
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateHabitColor(index, colorClass) {
+            habits[index].color = colorClass;
+            renderAdmin();
+        }
+
+        function addExp(points, name) {
+            if (points === 0) {
+                if(confirm('記録を消去しますか？')) totalExp = 0;
+            } else {
+                totalExp += points;
+            }
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            const el = document.getElementById('total-exp');
+            const current = parseInt(el.innerText.replace(/,/g, '')) || 0;
+            animateNumber(el, current, totalExp, 600);
+            localStorage.setItem('totalExp', totalExp);
+        }
+
+        function animateNumber(obj, start, end, duration) {
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                const val = Math.floor(progress * (end - start) + start);
+                obj.innerText = val.toLocaleString();
+                if (progress < 1) window.requestAnimationFrame(step);
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        function saveHabits() {
+            habits = habits.map((h, i) => ({
+                ...h,
+                name: document.getElementById(`edit-name-${i}`).value,
+                exp: parseInt(document.getElementById(`edit-exp-${i}`).value) || 0,
+                color: h.color
+            }));
+            localStorage.setItem('habits', JSON.stringify(habits));
+            renderHabits();
+            toggleAdmin();
+            document.getElementById('hint-text').innerText = "アセット構成を同期しました。心地よい進歩を。";
+        }
+
+        function toggleAdmin() {
+            const section = document.getElementById('admin-section');
+            section.classList.toggle('hidden');
+        }
+
+        function resetExp() {
+            if(confirm('RESET ALL EXP?')) {
+                totalExp = 0;
+                updateDisplay();
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
